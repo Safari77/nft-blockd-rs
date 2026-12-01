@@ -1,0 +1,11 @@
+# Tombi TOML language server configuration (used by Zed's TOML extension).
+# Associates nft-blockd TOML configuration files with the generated JSON Schema
+# so hover documentation, completions, and validation work out of the box.
+
+[[schemas]]
+path = "schema/config.schema.json"
+include = [
+    "nft-blockd.toml",
+    "**/nft-blockd.toml",
+    "**/*.nft-blockd.toml",
+]

@@ -1,0 +1,142 @@
+# nft-blockd TOML configuration file
+#
+# Load with:
+#   nft-blockd --config /etc/nft-blockd/nft-blockd.toml
+#
+# Precedence (lowest to highest):
+#   1. Built-in defaults
+#   2. Values in this TOML file (--config)
+#   3. Explicit command-line flags
+#
+# Unknown keys are rejected at startup.
+
+# ------------------------------------------------------------------------------
+# Required access-control settings
+# ------------------------------------------------------------------------------
+# Both `allow_uid` and `allowed_sets` MUST be non-empty (provided either in this
+# file or via --allow-uid / --allowed-sets on the command line), otherwise
+# nft-blockd exits with an error.
+
+# Numeric Unix UIDs permitted to connect, enforced via SO_PEERCRED.
+# CLI override: --allow-uid <UID[,UID...]>
+allow_uid = [0]
+
+# nftables sets permitted for ADD, DEL, and LIST in `FAMILY/TABLE/SET` form.
+# Supported families: inet, ip (ipv4), ip6 (ipv6).
+# CLI override: --allowed-sets <FAMILY/TABLE/SET[,...]>
+allowed_sets = [
+    "inet/filter/blocklist_v4",
+    "inet/filter/blocklist_v6",
+]
+
+# Permit clients to enumerate elements via LIST on sets listed in `allowed_sets`.
+# Set to `false` on deployments that only perform ADD/DEL to completely disable
+# kernel IP-set enumeration.
+# Default: true
+# CLI override: --allow-list[=true|false]
+allow_list = true
+
+# ------------------------------------------------------------------------------
+# Unix domain socket settings
+# ------------------------------------------------------------------------------
+
+# Path to the Unix domain socket that nft-blockd binds and listens on.
+# Default: "/run/nft-blockd/nft-blockd.sock"
+# CLI override: --socket <PATH>
+socket = "/run/nft-blockd/nft-blockd.sock"
+
+# Octal permission mode applied to the listening socket after binding
+# (max 0o7777). Accepts a TOML octal integer (0o660) or an octal string ("0660").
+# Pair 0o660 with dedicated group ownership on /run/nft-blockd (mode 0750) in
+# addition to SO_PEERCRED (`allow_uid`) enforcement.
+# Default: 0o660
+# CLI override: --socket-mode <OCTAL>
+socket_mode = 0o660
+
+# ------------------------------------------------------------------------------
+# Batching and nftables kernel transaction settings
+# ------------------------------------------------------------------------------
+
+# Coalescing window in milliseconds for batched ADD requests before flushing
+# to the kernel. Set to 0 to disable waiting.
+# Default: 2000
+# CLI override: --batch-window-ms <MS>
+batch_window_ms = 2000
+
+# Default batching behavior when an ADD request omits the `batch` field.
+# Default: false
+# CLI override: --batch-by-default[=true|false]
+batch_by_default = false
+
+# Maximum number of unique IP addresses buffered per set before forcing an
+# early batch flush (minimum: 1).
+# Default: 100000
+# CLI override: --max-batch-size <N>
+max_batch_size = 100000
+
+# Maximum number of set elements submitted per atomic nftnl kernel batch
+# transaction (range: 1..=65536).
+# Default: 4096
+# CLI override: --kernel-chunk-size <N>
+kernel_chunk_size = 4096
+
+# Default timeout in seconds applied when an ADD request omits `timeout`.
+# Omit (leave commented) to defer to each kernel set's configured default
+# timeout. Target sets must have `flags timeout` when a timeout is applied.
+# Default: unset (kernel set default)
+# CLI override: --default-timeout-secs <SECS>
+# default_timeout_secs = 3600
+
+# Optional upper bound in seconds on element timeouts accepted by ADD requests
+# (minimum: 1). Requests specifying a larger timeout, or deferring to a kernel
+# set without a finite default timeout within this cap, are rejected.
+# Default: unset (no cap)
+# CLI override: --max-timeout-secs <SECS>
+# max_timeout_secs = 86400
+
+# Require every ADD operation to target a `flags timeout` set with either a
+# non-zero element timeout or a finite kernel set-level timeout. Automatically
+# enforced whenever `privacy_logging = true` or `max_timeout_secs` is set.
+# Default: false
+# CLI override: --require-timeout[=true|false]
+require_timeout = false
+
+# ------------------------------------------------------------------------------
+# Connection and pipelining limits
+# ------------------------------------------------------------------------------
+
+# Maximum pipelined in-flight commands buffered per client connection
+# (range: 1..=1048576).
+# Default: 8192
+# CLI override: --max-in-flight <N>
+max_in_flight = 8192
+
+# Maximum concurrent client connections accepted on the Unix socket
+# (range: 1..=65536).
+# Default: 256
+# CLI override: --max-connections <N>
+max_connections = 256
+
+# ------------------------------------------------------------------------------
+# Logging / journald rate limiting
+# ------------------------------------------------------------------------------
+# Prevents repeated warnings or errors (such as unauthorized UID floods or
+# rejected set mutations) from spamming systemd-journald. Each log callsite may
+# emit up to `log_rate_limit_burst` events per `log_rate_limit_interval_secs`;
+# excess events are counted and reported in a single summary warning once the
+# window rolls over or on daemon shutdown.
+
+# Rate-limiting window duration in seconds per callsite (0 disables limiting).
+# Default: 10
+# CLI override: --log-rate-limit-interval-secs <SECS>
+log_rate_limit_interval_secs = 10
+
+# Maximum log events emitted per callsite per window (0 disables limiting).
+# Default: 20
+# CLI override: --log-rate-limit-burst <N>
+log_rate_limit_burst = 20
+
+# Redact IPv4 and IPv6 addresses so they are never written to logs or journald.
+# Default: false
+# CLI override: --privacy-logging[=true|false]
+privacy_logging = false

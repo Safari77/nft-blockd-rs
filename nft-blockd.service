@@ -1,0 +1,68 @@
+[Unit]
+Description=nftables IP blocklist Netlink daemon
+After=nftables.service
+Wants=nftables.service
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=30s
+DynamicUser=yes
+# For dedicated group-based socket access with the default 0660 socket_mode and
+# 0750 RuntimeDirectoryMode, create a static system group (e.g. `nft-blockd`),
+# uncomment `Group=nft-blockd`, and add authorized client units to
+# `SupplementaryGroups=nft-blockd` (in addition to configuring `allow_uid`).
+# Group=nft-blockd
+RuntimeDirectory=nft-blockd
+RuntimeDirectoryMode=0750
+
+# Configure allow_uid and allowed_sets in /etc/nft-blockd/nft-blockd.toml (or via
+# --allow-uid and --allowed-sets flags). Both parameters are required.
+ExecStart=/usr/local/sbin/nft-blockd \
+    --config /etc/nft-blockd/nft-blockd.toml
+
+Environment=RUST_LOG=info
+Restart=always
+RestartSec=2s
+RestartSteps=5
+RestartMaxDelaySec=1m
+KillSignal=SIGTERM
+TimeoutStopSec=15s
+LimitNOFILE=4096
+
+# Only grant CAP_NET_ADMIN; no file capabilities (setcap) needed on the binary.
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+NoNewPrivileges=yes
+
+# Must stay in the host network namespace to modify host nftables.
+PrivateNetwork=no
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+# Filesystem & kernel isolation
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+
+# Execution & syscall hardening
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

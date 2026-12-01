@@ -1,0 +1,19 @@
+# Taplo TOML language server configuration.
+# Associates nft-blockd TOML configuration files with the generated JSON Schema
+# so editors such as Zed display hover documentation, completions, and validation.
+
+[formatting]
+align_entries = false
+indent_string = "    "
+crlf = false
+
+[[rule]]
+include = [
+    "nft-blockd.toml",
+    "**/nft-blockd.toml",
+    "**/*.nft-blockd.toml",
+]
+
+[rule.schema]
+path = "schema/config.schema.json"
+enabled = true
